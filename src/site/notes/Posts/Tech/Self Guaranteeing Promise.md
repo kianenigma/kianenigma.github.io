@@ -1,5 +1,5 @@
 ---
-{"dg-publish":true,"dg-permalink":"/post/tech/self-guaranteeing-promise","permalink":"/post/tech/self-guaranteeing-promise/","created":"2025-08-13T21:43:08.000+01:00","updated":"2025-12-13T18:34:51.248+00:00"}
+{"dg-publish":true,"dg-permalink":"/post/tech/self-guaranteeing-promise","permalink":"/post/tech/self-guaranteeing-promise/","created":"2025-08-13T21:43:08.000+01:00","updated":"2026-11-23T12:20:00.112+00:00"}
 ---
 
 ![google.png](/img/user/resources/google.png)
@@ -26,7 +26,7 @@ This is not a policy. It is not a statement, or a "won't-be-evil" promise. It is
 
 Side-note:
   
-This is also why it is important to remember that the ability of blockchains to act as "law" is mostly applicable to the digital world and their own state, and the real world.
+This is also why it is important to remember that the ability of blockchains to act as "law" is mostly applicable to the digital world and their own state, not the real world.
 
 A blockchain can assert that some bits representing my commission within its state remain within the "law". It cannot force me to do something in the real world, though.  
 
