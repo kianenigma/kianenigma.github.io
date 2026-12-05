@@ -1,0 +1,121 @@
+name: PR Preview
+
+# Deploys a temporary preview of the site to Netlify for pull requests that
+# carry the `preview` label. Production stays on GitHub Pages (build.yml).
+#
+# Preview URL: https://pr-<number>--<netlify-site-name>.netlify.app
+#
+# Required repo secrets:
+#   NETLIFY_AUTH_TOKEN  personal access token from Netlify user settings
+#   NETLIFY_SITE_ID     "Project ID" of the (Git-disconnected) Netlify site
+#
+# Only PRs from branches in this repo get previews: GitHub does not expose
+# secrets to fork PRs, and we deliberately avoid `pull_request_target`.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled, closed]
+
+env:
+  PREVIEW_LABEL: preview
+  NETLIFY_CLI_VERSION: 27.18.0
+
+concurrency:
+  group: pr-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  deploy:
+    if: >-
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'preview') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'preview') &&
+      github.event.action != 'unlabeled'
+    runs-on: ubuntu-24.04
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Deploy to Netlify
+        id: deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          ALIAS: pr-${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::error::NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repo secrets must be set to deploy previews."
+            exit 1
+          fi
+          npx --yes "netlify-cli@${NETLIFY_CLI_VERSION}" deploy \
+            --dir dist \
+            --no-build \
+            --alias "$ALIAS" \
+            --message "PR #${{ github.event.pull_request.number }} @ ${SHA::7}" \
+            --json > deploy.json
+          # The alias URL always serves the latest deploy for this PR.
+          url="https://${ALIAS}--$(jq -r '.site_name' deploy.json).netlify.app"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment preview link
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: pr-preview
+          message: |
+            🔍 **Preview:** ${{ steps.deploy.outputs.url }}
+
+            Built from ${{ github.event.pull_request.head.sha }}. Updates on every push while the `preview` label is on this PR.
+
+  teardown:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (
+        (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'preview')) ||
+        (github.event.action == 'unlabeled' && github.event.label.name == 'preview')
+      )
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Delete preview deploys
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          ALIAS: pr-${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::warning::Netlify secrets not set; nothing to tear down."
+            exit 0
+          fi
+          api="https://api.netlify.com/api/v1"
+          auth="Authorization: Bearer $NETLIFY_AUTH_TOKEN"
+          ids=$(curl -fsS -H "$auth" "$api/sites/$NETLIFY_SITE_ID/deploys?per_page=100" \
+            | jq -r --arg a "$ALIAS" '.[]
+                | select(.branch == $a)
+                | .id')
+          for id in $ids; do
+            echo "Deleting deploy $id"
+            curl -fsS -X DELETE -H "$auth" "$api/deploys/$id" || echo "::warning::Could not delete deploy $id"
+          done
+
+      - name: Update comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: pr-preview
+          message: |
+            🧹 Preview removed (PR ${{ github.event.action == 'closed' && 'closed' || 'unlabeled' }}). Add the `preview` label again to redeploy.
