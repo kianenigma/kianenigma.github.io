@@ -1,4 +1,5 @@
 const markdownIt = require("markdown-it");
+const interopDefault = (m) => (m && m.default) || m;
 const fs = require("fs");
 const matter = require("gray-matter");
 // See src/helpers/matterOptions.js for why frontmatter needs a custom YAML engine.
@@ -14,7 +15,8 @@ normalizeFavicon(FAVICON_SOURCE, FAVICON_NORMALIZED);
 const tocPlugin = require("eleventy-plugin-nesting-toc");
 const { parse } = require("node-html-parser");
 const htmlMinifier = require("html-minifier-terser");
-const pluginRss = require("@11ty/eleventy-plugin-rss").default;
+// ESM-only since v3; `.default ||` keeps the older CJS release working too.
+const pluginRss = interopDefault(require("@11ty/eleventy-plugin-rss"));
 
 // Minifying inline JS/CSS is the single most expensive part of the build, and
 // nearly every page carries the same inline scripts and styles from the
@@ -113,7 +115,8 @@ const {
 const pluginLoader = require("./src/helpers/pluginLoader");
 const { basesPlugin } = require("./src/helpers/basesPlugin");
 
-const Image = require("@11ty/eleventy-img").default;
+// ESM-only since v7; `.default ||` keeps the older CJS release working too.
+const Image = interopDefault(require("@11ty/eleventy-img"));
 const { isDecodableImage } = require("./src/helpers/imageFormat.js");
 
 // Build containers have few CPUs and little memory; the default queue
@@ -247,9 +250,6 @@ module.exports = function(eleventyConfig) {
     html: true,
     linkify: true,
   })
-    // markdown-it 15 disabled fuzzy links by default; keep bare domains
-    // like `example.com` auto-linked as before.
-    .use((md) => md.linkify.set({ fuzzyLink: true }))
     .use(require("markdown-it-anchor"), {
       slugify: headerToId,
     })

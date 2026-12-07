@@ -1,4 +1,6 @@
-const fsFileTree = require("fs-file-tree").default;
+// ESM-only since v2; `.default ||` keeps the older CJS release working too.
+const _fsFileTree = require("fs-file-tree");
+const fsFileTree = _fsFileTree.default || _fsFileTree;
 
 const BASE_PATH = "src/site/_includes/components/user";
 const STYLE_PATH = "src/site/styles/user";
