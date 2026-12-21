@@ -9,7 +9,19 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7 # let fresh releases settle before upgrading
     ignore:
       - dependency-name: "@sindresorhus/slugify"
         # For slugify, ignore all updates.
         
+  # Keep the SHA-pinned actions in .github/workflows up to date.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7 # let fresh releases settle before upgrading
+    groups:
+      actions:
+        patterns: ["*"]
